@@ -17,8 +17,8 @@ class StructuredReq[T: BaseModel](BaseReq):
 
 
 @runtime_checkable
-class StructuredLLM(BaseLLM, Protocol):
-    """StructuredLLM 表示 LLM Client 能够处理结构化输出"""
+class StructuredOutput(BaseLLM, Protocol):
+    """StructuredOutput 表示 LLM Client 能够处理结构化输出"""
 
     def send_structured[T: BaseModel](
         self,

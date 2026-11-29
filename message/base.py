@@ -25,7 +25,10 @@ class BaseMessage(ABC):
         return f"{self.role}: {self.content or ''}"
 
     def to_dict(self) -> dict[str, Any]:
-        """转换为字典形式，用于 api"""
+        """转换为字典形式，用于 api
+
+        默认实现为 OpenAI 风格
+        """
         return {"role": str(self.role), "content": self.content}
 
 

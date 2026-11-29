@@ -1,20 +1,22 @@
-# package tool 给出工具调用的相关支持
+# package tool 给出工具调用的编排支持
 
-from .error import ToolCallError, ToolParamError, UnknownToolError
 from .lib import (
     ToolRunContext,
     decide_callings,
     deserialize_params,
     execute,
     index_tools,
+    make_tool,
     resolve_tool,
 )
-from .entity import Function, Tools, ToolCall, ToolCallDecision
 
+from llm.tool.entity import Function, Tools, ToolCall
+from llm.tool.error import ToolCallError, ToolParamError, UnknownToolError
+from llm.tool.lib import ToolCallDecision
 
 __all__ = [
     "ToolCallError", "ToolParamError", "UnknownToolError",
     "ToolRunContext", "decide_callings", "deserialize_params", "execute",
-    "index_tools", "resolve_tool",
+    "index_tools", "make_tool", "resolve_tool",
     "Function", "Tools", "ToolCall", "ToolCallDecision",
 ]

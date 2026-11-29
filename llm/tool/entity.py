@@ -2,9 +2,8 @@
 
 import json
 import inspect
-from abc import ABC, abstractmethod
 from dataclasses import dataclass
-from typing import Any, Callable, Self
+from typing import Any, Callable, Protocol, Self, runtime_checkable
 
 from .util import py_type_to_json_type, tool_name_of
 
@@ -13,13 +12,13 @@ from .util import py_type_to_json_type, tool_name_of
 type Tools = list["Function"]
 
 
-class Serialize(ABC):
+@runtime_checkable
+class Serialize(Protocol):
     """Serialize 约定了 Tool 下各实体的转换方法"""
 
-    @abstractmethod
     def to_dict(self) -> dict[str, Any]:
         """转换为 dict 形式，以供 LLM 调用"""
-        ...
+        raise NotImplementedError
 
     def serialize(self) -> str:
         """转换为 str 形式，以供日志、持久化等使用"""
@@ -36,12 +35,6 @@ class Property(Serialize):
     type: str
     description: str
 
-    def to_dict(self) -> dict[str, Any]:
-        return {
-            "type": self.type,
-            "description": self.description,
-        }
-
 
 @dataclass
 class Parameters(Serialize):
@@ -49,13 +42,6 @@ class Parameters(Serialize):
 
     properties: dict[str, Property]
     required: list[str]
-
-    def to_dict(self) -> dict[str, Any]:
-        return {
-            "type": "object",
-            "properties": {name: prop.to_dict() for name, prop in self.properties.items()},
-            "required": list(self.required),
-        }
 
 
 @dataclass
@@ -87,18 +73,6 @@ class Function(Serialize):
         """
         return result if isinstance(result, str) else json.dumps(result, ensure_ascii=False)
 
-
-    # --- Impl Serialize --- #
-
-    def to_dict(self) -> dict[str, Any]:
-        return {
-            "type": "function",
-            "function": {
-                "name": self.name,
-                "description": self.description,
-                "parameters": self.parameters.to_dict(),
-            },
-        }
 
     @classmethod
     def from_callable(
@@ -155,66 +129,8 @@ class Function(Serialize):
 
 @dataclass
 class ToolCall(Serialize):
-    """ToolCall 表示模型决定调用的一个工具，直接来自 provider 响应"""
+    """ToolCall 表示模型决定调用的一个工具，来自 provider 响应"""
 
     id: str
     name: str
     arguments: str
-
-    def to_dict(self) -> dict[str, Any]:
-        """provider 要求的格式，用于在 assistant 消息中回传该调用。"""
-        return {
-            "id": self.id,
-            "type": "function",
-            "function": {
-                "name": self.name,
-                "arguments": self.arguments,
-            }
-        }
-
-    @classmethod
-    def from_provider(cls, call: Any) -> Self:
-        """从 provider 的工具调用对象构造。"""
-        if call.type != "function":
-            raise ValueError(f"Unsupported tool call type {call.type!r}")
-
-        return cls(
-            id=call.id,
-            name=call.function.name,
-            arguments=call.function.arguments,
-        )
-
-
-@dataclass
-class ToolCallDecision:
-    """ToolCallDecision 表示模型在一轮中做出的决定"""
-
-    content: str
-    finish_reason: str
-    calls: list[ToolCall]   # provider 以扁平形式返回 [(id, name, arguments)]。
-
-    @classmethod
-    def from_provider(cls, response: Any) -> Self:
-        """从 provider 的 chat-completion 响应构造。"""
-        choice = response.choices[0]
-        message = choice.message
-
-        return cls(
-            content=message.content or "",  # 某些 provider 会返回 None，这里视为空字符串
-            finish_reason=choice.finish_reason,
-            calls=[ToolCall.from_provider(call) for call in message.tool_calls or []]
-        )
-
-    @classmethod
-    def empty(cls) -> Self:
-        """返回一个空的调用决定。"""
-        return cls(
-            content = "Empty call, it is seem to be stopped by system.",
-            finish_reason = "",
-            calls = []
-        )
-
-    @property
-    def wants_tools(self) -> bool:
-        """模型是否决定发起工具调用"""
-        return self.finish_reason == "tool_calls"

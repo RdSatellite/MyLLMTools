@@ -1,11 +1,17 @@
-# client.py 提供 DeepSeek 的 BaseLLM 实现
+# client.py 提供 DeepSeek 的 BaseLLM / StructuredOutput / ToolCall 实现
 
 from dataclasses import dataclass
-from typing import Any, Self
+from typing import Any, ClassVar, Self
 
 from openai import OpenAI
+from pydantic import BaseModel
 
-from ...base import BaseLLM, BaseReq
+from ...base import BaseReq
+from ...structured.helper import Helper
+from ...structured.lib import StructuredOutput, StructuredReq
+from ...tool.lib import ToolCallDecision, ToolCallLLM, ToolCallReq
+from ...tool.provider.openai import OpenAIFunction, OpenAIToolCall
+from message import SystemMessage
 
 from .enums import Model, ReasoningEffort, ThinkingType
 
@@ -33,8 +39,14 @@ class ChatSettings:
         )
 
 
-class DeepSeek(BaseLLM):
-    """BaseLLM 的 DeepSeek 实现"""
+class DeepSeek(
+    StructuredOutput, 
+    ToolCallLLM[OpenAIFunction, OpenAIToolCall]
+):
+    """DeepSeek 的 LLM 实现"""
+
+    tool_type: ClassVar[type[OpenAIFunction]] = OpenAIFunction
+    call_type: ClassVar[type[OpenAIToolCall]] = OpenAIToolCall
 
     def __init__(self, api_key: str):
         self.client = OpenAI(
@@ -43,9 +55,7 @@ class DeepSeek(BaseLLM):
         )
         self.settings = ChatSettings.default()
 
-    # --- Impl BaseLLM --- #
-
-    def send(self, req: BaseReq, **kwargs: Any) -> str:
+    def _get_params(self, kwargs: dict[str, Any]) -> dict[str, Any]:
         params: dict[str, Any] = {
             "model": self.settings.model,
             "stream": self.settings.stream,
@@ -65,8 +75,62 @@ class DeepSeek(BaseLLM):
         extra_body["thinking"] = {"type": str(thinking_type)}
         params["extra_body"] = extra_body
 
+        return params
+
+    # --- Impl BaseLLM --- #
+
+    def send(self, req: BaseReq, **kwargs: Any) -> str:
+        params = self._get_params(kwargs)
         params["messages"] = [m.to_dict() for m in req["messages"]]
 
         response = self.client.chat.completions.create(**params)
 
         return response.choices[0].message.content or ""
+
+    # --- Impl StructuredOutput --- #
+
+    def send_structured[T: BaseModel](
+        self,
+        req: StructuredReq[T],
+        **kwargs: Any
+    ) -> T:
+        schema = req["schema"]
+        messages = [
+            SystemMessage(Helper.get_json_schema(schema)),
+            *req["messages"]
+        ]
+
+        raw = self.send({"messages": messages}, **kwargs)
+
+        return Helper.parse(raw, schema)
+
+    # --- Impl ToolCallLLM --- #
+
+    def decide_callings(
+        self,
+        req: ToolCallReq[OpenAIFunction],
+        **kwargs: Any
+    ) -> ToolCallDecision[OpenAIToolCall]:
+        params = self._get_params({**kwargs, "stream": False})
+        params["messages"] = [m.to_dict() for m in req["messages"]]
+        params["tools"] = [tool.to_dict() for tool in req["tools"]]
+
+        response = self.client.chat.completions.create(**params)
+        choice = response.choices[0]
+        message = choice.message
+
+        calls: list[OpenAIToolCall] = []
+        for call in message.tool_calls or []:
+            if call.type != "function":
+                raise ValueError(f"Unsupported tool call type {call.type!r}")
+            calls.append(OpenAIToolCall(
+                id=call.id,
+                name=call.function.name,
+                arguments=call.function.arguments,
+            ))
+
+        return ToolCallDecision(
+            content=message.content or "",
+            finish_reason=choice.finish_reason,
+            calls=calls,
+        )

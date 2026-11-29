@@ -1,15 +1,14 @@
-# lib.py 定义需要对外暴露的主要公共函数
+# lib.py (tool.lib) 定义 Tool Calling 需要的若干工具函数
 
 from dataclasses import dataclass
 from typing import Any, Self
 
 import json
-from openai import OpenAI
 
-from .entity import Function, Tools, ToolCall, ToolCallDecision
-from .error import ToolCallError, ToolParamError, UnknownToolError
-from .util import json_type_matches
-from llm.chat import ChatSettings
+from llm.tool.entity import Function, Tools, ToolCall
+from llm.tool.error import ToolCallError, ToolParamError, UnknownToolError
+from llm.tool.lib import ToolCallDecision, ToolCallLLM, ToolCallReq
+from llm.tool.util import json_type_matches
 from message import BaseMessage, MessagesBuilder
 
 
@@ -17,17 +16,16 @@ from message import BaseMessage, MessagesBuilder
 class ToolRunContext:
     """
     ToolRunContext 承载一次工具调用任务使用的运行上下文
-    
+
     中间结果也会被保存在 ToolRunContext 中，例如，模型的回答会被写入到 history 中
     """
 
     history: list[BaseMessage]
-    settings: ChatSettings
 
     @classmethod
-    def default(cls, settings: ChatSettings) -> Self:
+    def default(cls) -> Self:
         """获取默认的 ToolRunContext"""
-        return cls(history=[], settings=settings)
+        return cls(history=[])
 
 
 def index_tools(tools: Tools) -> dict[str, Function]:
@@ -55,29 +53,59 @@ def resolve_tool(call: ToolCall, by_name: dict[str, Function]) -> Function:
     return tool
 
 
-def decide_callings(
-    client: OpenAI,
-    tools: Tools,
-    ctx: ToolRunContext,
-) -> ToolCallDecision:
-    """根据 `ctx.history`，询问模型想调用 `tools` 中的哪些工具。"""
-
-    settings = ctx.settings
-    messages = [
-        m.to_dict()
-        for m in MessagesBuilder.from_messages(ctx.history).build()
-    ]
-
-    response = client.chat.completions.create(
-        model=settings.model,
-        messages=messages,
-        tools=[tool.to_dict() for tool in tools],
-        stream=False,   # 忽略流式配置，以确保拿到完整回复而不是分片
-        reasoning_effort=settings.reasoning_effort,
-        extra_body=settings.extra_body,
+# F 即工具类型，此处等价于唯一支持类型 Function (Function Tool)
+def make_tool[F: Function](
+    llm: ToolCallLLM[F, Any],
+    fn,
+    description: str,
+    param_descriptions: dict[str, str],
+    name: str | None = None,
+) -> F:
+    """根据 ToolCallLLM 的绑定类型构造工具"""
+    return llm.tool_type.from_callable(
+        fn, description, param_descriptions, name
     )
 
-    return ToolCallDecision.from_provider(response)
+
+def decide_callings[F: Function, C: ToolCall](
+    llm: ToolCallLLM[F, C],
+    tools: list[F],
+    ctx: ToolRunContext,
+) -> ToolCallDecision[C]:
+    """
+    通过 provider 发起工具调用决策，并把本轮的 assistant 消息写入 ctx.history。
+
+    Args:
+        llm: 能够处理 Tool Call 的 LLM Client。
+        tools: 本轮可用的工具。
+        ctx: 运行上下文，其 history 作为输入并被更新。
+
+    Returns:
+        ToolCallDecision: 模型本轮的决策结果。
+    """
+    req: ToolCallReq[F] = {
+        "messages": ctx.history,
+        "tools": tools,
+    }
+    decision = llm.decide_callings(req)
+
+    if decision.calls:
+        ctx.history[:] = (
+            MessagesBuilder.from_messages(ctx.history)
+            .ai_calls(
+                [call.to_dict() for call in decision.calls],
+                content = decision.content or None,
+            )
+            .build()
+        )
+    else:
+        ctx.history[:] = (
+            MessagesBuilder.from_messages(ctx.history)
+            .ai(decision.content)
+            .build()
+        )
+
+    return decision
 
 
 def execute(
@@ -130,7 +158,7 @@ def deserialize_params(call: ToolCall, tool: Function) -> dict[str, Any]:
 
     missing = sorted(set(tool.parameters.required) - set(raw))
     if missing:
-        raise ToolParamError(call, f"missing required parameters(s) {missing}")
+        raise ToolParamError(call, f"missing required parameter(s) {missing}")
 
     for name, value in raw.items():
         expected = schema[name].type

@@ -16,6 +16,7 @@ class ToolMessage(BaseMessage):
         return f"{self.role}[{self.tool_call_id}]: {self.content or ''}"
 
     def to_dict(self) -> dict[str, Any]:
+        """默认实现为 OpenAI 的 tool 消息格式"""
         return {
             "role": str(self.role),
             "tool_call_id": self.tool_call_id,
@@ -32,9 +33,10 @@ class ToolCallMessage(BaseMessage):
         content: Optional[str] = None,
     ):
         super().__init__(Role.ASSISTANT, content)
-        self.tool_calls = list(tool_calls)  # OpenAI 格式
+        self.tool_calls = list(tool_calls)
 
     def to_dict(self) -> dict[str, Any]:
+        """默认实现为 OpenAI 的 assistant tool_calls 格式"""
         return {
             "role": str(self.role),
             "content": self.content,
