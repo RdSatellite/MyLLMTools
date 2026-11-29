@@ -5,14 +5,12 @@ from typing import Any, Self
 
 from openai import OpenAI
 
-from ...base import BaseLLM
-from message import MessagesBuilder
+from ...base import BaseLLM, BaseReq
 
 from .enums import Model, ReasoningEffort, ThinkingType
 
 
 _BASE_URL = "https://api.deepseek.com"
-_DEFAULT_SYSTEM = "You are a helpful assistant."
 
 
 @dataclass
@@ -47,7 +45,7 @@ class DeepSeek(BaseLLM):
 
     # --- Impl BaseLLM --- #
 
-    def chat(self, prompt: str, **kwargs: Any) -> str:
+    def send(self, req: BaseReq, **kwargs: Any) -> str:
         params: dict[str, Any] = {
             "model": self.settings.model,
             "stream": self.settings.stream,
@@ -67,12 +65,7 @@ class DeepSeek(BaseLLM):
         extra_body["thinking"] = {"type": str(thinking_type)}
         params["extra_body"] = extra_body
 
-        messages = MessagesBuilder.from_empty() \
-            .system(_DEFAULT_SYSTEM) \
-            .user(prompt) \
-            .build()
-
-        params["messages"] = [m.to_dict() for m in messages]
+        params["messages"] = [m.to_dict() for m in req["messages"]]
 
         response = self.client.chat.completions.create(**params)
 
