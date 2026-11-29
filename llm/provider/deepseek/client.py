@@ -8,7 +8,7 @@ from pydantic import BaseModel
 
 from ...base import BaseReq
 from ...structured.helper import Helper
-from ...structured.lib import StructuredOutput, StructuredReq
+from ...structured.lib import StructuredLLM, StructuredReq
 from ...tool.lib import ToolCallDecision, ToolCallLLM, ToolCallReq
 from ...tool.provider.openai import OpenAIFunction, OpenAIToolCall
 from message import SystemMessage
@@ -40,7 +40,7 @@ class ChatSettings:
 
 
 class DeepSeek(
-    StructuredOutput, 
+    StructuredLLM, 
     ToolCallLLM[OpenAIFunction, OpenAIToolCall]
 ):
     """DeepSeek 的 LLM 实现"""
