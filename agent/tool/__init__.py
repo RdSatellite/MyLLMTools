@@ -4,7 +4,7 @@ from .context import ToolCallContext
 from .lib import decide_callings, execute
 from .util import index_tools, make_tool, resolve_tool
 
-from llm.tool.util import deserialize_params
+from llm.tool import deserialize_params
 
 from llm.tool.entity import Function, Tools, ToolCall
 from llm.tool.error import ToolCallError, ToolParamError, UnknownToolError

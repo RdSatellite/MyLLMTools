@@ -21,26 +21,27 @@ class MessageTrimmer:
 
     def __init__(
         self,
-        cap_turns: int,
+        cap_turns: float,
         cap_tokens: int
     ) -> None:
         """
         Args:
-            cap_turns: 最大允许的 turn 数，以 user 发出消息并获得完整回复计算一次 turn
+            cap_turns: 最大允许的 turn 数，以 user 发出消息并获得完整回复计算一次 turn；
+                可为 `math.inf` 表示不限
             cap_tokens: 最大允许的 token 数
         """
         self.set_cap_turns(cap_turns)
         self.set_cap_tokens(cap_tokens)
 
     @property
-    def cap_turns(self) -> int:
+    def cap_turns(self) -> float:
         return self._cap_turns
 
     @property
     def cap_tokens(self) -> int:
         return self._cap_tokens
 
-    def set_cap_turns(self, turns: int) -> None:
+    def set_cap_turns(self, turns: float) -> None:
         if turns <= 0:
             raise ValueError(f"cap turns must be positive, got {turns}")
         self._cap_turns = turns
@@ -60,7 +61,7 @@ class MessageTrimmer:
         return kept
 
     @staticmethod
-    def _drop_turns(messages: list[BaseMessage], keep: int) -> list[BaseMessage]:
+    def _drop_turns(messages: list[BaseMessage], keep: float) -> list[BaseMessage]:
         """
         根据设定的 `cap_turns` 执行 turns 裁剪，较早的 turns 会被淘汰
 
@@ -70,7 +71,7 @@ class MessageTrimmer:
         if len(starts) <= keep:
             return messages
 
-        cut = starts[len(starts) - keep]
+        cut = starts[len(starts) - int(keep)]
         head = [m for m in messages[:cut] if m.role == Role.SYSTEM]
         return head + messages[cut:]
 

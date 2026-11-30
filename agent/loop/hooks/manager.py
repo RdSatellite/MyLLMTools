@@ -1,7 +1,7 @@
 # manager.py (loop.hooks.manager) 定义 HookManager：它按扩展点注册 Hooks，
 # 此后，被注册的 Hooks 将按照顺序在循环运行期间被调用
 
-from typing import Dict, List, Type, Union
+from typing import Dict, List, Type
 
 from ..context import ReactContext
 from ...tool import ToolCallContext
@@ -58,12 +58,14 @@ class HookManager:
     def invoke(
         self,
         point: ExtPoint,
-        ctx: Union[ReactContext, ToolCallContext],
+        ctx: ReactContext,
+        round_ctx: ToolCallContext | None = None,
     ) -> None:
         """
         运行在 `point` 上登记的 Hook，优先级数值小的先执行。
 
-        优先级相同的 Hook 保持其注册时的先后顺序。
+        优先级相同的 Hook 保持其注册时的先后顺序；Round 级扩展点会同时传入
+        `round_ctx`。
         """
         for hook in self._hooks[point]:
-            hook.invoke(ctx)
+            hook.invoke(ctx, round_ctx)

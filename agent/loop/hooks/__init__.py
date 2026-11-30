@@ -12,8 +12,8 @@ from .base import (
     Hook,
     RoundHook,
     RoundHookFn,
-    RunHook,
-    RunHookFn,
+    LoopHook,
+    LoopHookFn,
 )
 from .manager import EXT_POINTS, ExtPoint, HookManager
 from .priority import Priority, sort_by_priority
@@ -25,10 +25,10 @@ __all__ = [
     "BeforeExec", "AfterExec", "AfterRound", "AfterLoop",
 
     # Hook 基类
-    "Hook", "RunHook", "RoundHook",
+    "Hook", "LoopHook", "RoundHook",
 
     # Hook 签名
-    "RunHookFn", "RoundHookFn",
+    "LoopHookFn", "RoundHookFn",
 
     # HookManager
     "ExtPoint", "EXT_POINTS", "HookManager",

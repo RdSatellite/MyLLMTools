@@ -1,7 +1,7 @@
 # client.py 提供 DeepSeek 的 BaseLLM / StructuredOutput / ToolCall 实现
 
 from dataclasses import dataclass
-from typing import Any, ClassVar, Self
+from typing import Any, Self
 
 from openai import OpenAI
 from pydantic import BaseModel
@@ -45,8 +45,15 @@ class DeepSeek(
 ):
     """DeepSeek 的 LLM 实现"""
 
-    tool_type: ClassVar[type[OpenAIFunction]] = OpenAIFunction
-    call_type: ClassVar[type[OpenAIToolCall]] = OpenAIToolCall
+    @classmethod
+    def tool_type(cls) -> type[OpenAIFunction]:
+        """所处理的 Tool 类型"""
+        return OpenAIFunction
+
+    @classmethod
+    def call_type(cls) -> type[OpenAIToolCall]:
+        """返回的 ToolCall 类型"""
+        return OpenAIToolCall
 
     def __init__(self, api_key: str):
         self.client = OpenAI(

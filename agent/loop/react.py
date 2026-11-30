@@ -1,8 +1,7 @@
 # react.py (agent.loop.react) 定义 ReAct Agent 循环
 
-from typing import Dict, Union
+from typing import Dict
 
-from llm.tool import ToolCallLLM
 from message import MessagesBuilder
 from ..tool import (
     Function,
@@ -16,6 +15,7 @@ from ..tool import (
     resolve_tool,
 )
 
+from .cancel import Cancelled
 from .context import ReactContext
 from .hooks import (
     AfterDecide,
@@ -33,11 +33,12 @@ from .hooks import (
 
 def _trigger_hook(
     hook_manager: HookManager,
-    ctx: Union[ReactContext, ToolCallContext],
+    ctx: ReactContext,
     point: ExtPoint,
+    round_ctx: ToolCallContext | None = None,
 ) -> None:
     """触发在扩展点上登记的 Hook"""
-    hook_manager.invoke(point, ctx)
+    hook_manager.invoke(point, ctx, round_ctx)
 
 
 def react_loop(
@@ -69,67 +70,71 @@ def react_loop(
     # 验证 tools 参数合法性
     by_name = index_tools(tools)
 
+    # --- Loop Start --- #
+
     _trigger_hook(hook_manager, ctx, BeforeLoop)
-
+        
     try:
-        for _ in range(ctx.max_steps):
+        try:
+            for _ in range(ctx.max_steps):
 
-            _trigger_hook(hook_manager, ctx, BeforeRound)
+                # --- Round Start --- #
 
-            # 某个 Loop 级 Hook 在开始前终止了 Loop
-            if not ctx.running:
-                return ctx
+                _trigger_hook(hook_manager, ctx, BeforeRound)
 
-            # 每个 Round 均会持有一个临时的 round_ctx，在本轮结束后写回 `ctx`
-            round_ctx = ToolCallContext(history=list(ctx.history))
+                # R1. 每个 Round 均会持有一个临时的 round_ctx，在本轮结束后写回 `ctx`
+                round_ctx = ToolCallContext(history=list(ctx.history))
 
-            decision = _decide(ctx.llm, tools, round_ctx, hook_manager)
+                try:
+                    decision = _decide(ctx, tools, round_ctx, hook_manager)
 
-            # 纯文本回答结束本次 Loop，并将该 Round 并入 `ctx.history`
-            if not decision.calls:
-                ctx.reply_text = decision.content
-                ctx.running = False
-                ctx.history[:] = round_ctx.history
-                _trigger_hook(hook_manager, ctx, AfterRound)
-                return ctx
+                    # R2. 无工具调用，正常结束
+                    if not decision.calls:
+                        ctx.reply_text = decision.content
+                        return ctx
 
-            _exec(by_name, round_ctx, decision, hook_manager)
+                    _exec(ctx, by_name, round_ctx, decision, hook_manager)
 
-            # Round 结束，round_ctx 的信息同步回 `ctx`
-            ctx.history[:] = round_ctx.history
+                finally:
+                    # R3. 无论 Round 正常结束还是抛出异常，都把已经写入的 ctx 结果写回
+                    ctx.history[:] = round_ctx.history
 
-            _trigger_hook(hook_manager, ctx, AfterRound)
+                    # R4. 触发 AfterRound
+                    _trigger_hook(hook_manager, ctx, AfterRound)
 
-            # 某个 Loop 级 Hook 在轮次结束后终止了本次 Loop
-            if not ctx.running:
-                return ctx
+                # --- Round End --- #
 
-        raise RuntimeError(
-            f"react loop was still asking for tools after {ctx.max_steps} steps"
-        )
+            raise RuntimeError(
+                f"react loop was still asking for tools after {ctx.max_steps} steps"
+            )
+        except Cancelled:
+            return ctx
     finally:
         _trigger_hook(hook_manager, ctx, AfterLoop)
 
+    # --- Loop End --- #
+
 
 def _decide(
-    llm: ToolCallLLM,
+    ctx: ReactContext,
     tools: Tools,
     round_ctx: ToolCallContext,
     hook_manager: HookManager,
 ) -> ToolCallDecision:
     """询问模型本轮要调用什么。"""
 
-    _trigger_hook(hook_manager, round_ctx, BeforeDecide)
+    _trigger_hook(hook_manager, ctx, BeforeDecide, round_ctx)
 
     # decide_callings 会把本轮的 assistant 消息（ai_calls / ai）写入 round_ctx.history
-    decision = decide_callings(llm, tools, round_ctx)
+    decision = decide_callings(ctx.llm, tools, round_ctx)
 
-    _trigger_hook(hook_manager, round_ctx, AfterDecide)
+    _trigger_hook(hook_manager, ctx, AfterDecide, round_ctx)
 
     return decision
 
 
 def _exec(
+    ctx: ReactContext,
     by_name: Dict[str, Function],
     round_ctx: ToolCallContext,
     decision: ToolCallDecision,
@@ -137,7 +142,7 @@ def _exec(
 ) -> None:
     """执行本轮的所有调用，每个调用各写一条回执。"""
 
-    _trigger_hook(hook_manager, round_ctx, BeforeExec)
+    _trigger_hook(hook_manager, ctx, BeforeExec, round_ctx)
 
     # 每个调用一条回执，顺序与模型请求的先后一致
     for call in decision.calls:
@@ -152,4 +157,4 @@ def _exec(
 
         execute(tool, call, round_ctx)
 
-    _trigger_hook(hook_manager, round_ctx, AfterExec)
+    _trigger_hook(hook_manager, ctx, AfterExec, round_ctx)

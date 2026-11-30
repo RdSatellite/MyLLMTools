@@ -8,11 +8,11 @@ from ..context import ReactContext
 from ...tool import ToolCallContext
 
 
-type RunHookFn = Callable[[ReactContext], None]
+type LoopHookFn = Callable[[ReactContext], None]
 """作用于一次 React Loop 的 Hook Fn"""
 
-type RoundHookFn = Callable[[ToolCallContext], None]
-"""作用于单个 React Round 轮次的 Hook Fn"""
+type RoundHookFn = Callable[[ReactContext, ToolCallContext], None]
+"""作用于单个 React Round 轮次的 Hook Fn；同时可访问 LoopCtx"""
 
 
 class Hook(ABC, Priority):
@@ -23,8 +23,15 @@ class Hook(ABC, Priority):
 
         self._priority = 0
 
-    def invoke(self, ctx) -> None:
-        self.fn(ctx)
+    def invoke(
+        self,
+        loop_ctx: ReactContext,
+        round_ctx: ToolCallContext | None = None,
+    ) -> None:
+        if round_ctx is None:
+            self.fn(loop_ctx)
+        else:
+            self.fn(loop_ctx, round_ctx)
 
     # --- Impl Priority --- #
 
@@ -36,14 +43,11 @@ class Hook(ABC, Priority):
         self._priority = priority
 
 
-class RunHook(Hook):
-    """RunHook 表示 Loop 级扩展点上的 Hook。"""
+class LoopHook(Hook):
+    """LoopHook 表示 Loop 级扩展点上的 Hook。"""
 
-    def __init__(self, fn: RunHookFn) -> None:
+    def __init__(self, fn: LoopHookFn) -> None:
         super().__init__(fn)
-
-    def invoke(self, ctx: ReactContext) -> None:
-        self.fn(ctx)
 
 
 class RoundHook(Hook):
@@ -52,23 +56,20 @@ class RoundHook(Hook):
     def __init__(self, fn: RoundHookFn) -> None:
         super().__init__(fn)
 
-    def invoke(self, ctx: ToolCallContext) -> None:
-        self.fn(ctx)
 
-
-class BeforeLoop(RunHook):
+class BeforeLoop(LoopHook):
     """BeforeLoop Hook 将会在循环的首个 round 之前运行"""
 
 
-class BeforeRound(RunHook):
+class BeforeRound(LoopHook):
     """BeforeRound Hook 将会在任何一个 round 开始前运行"""
 
 
-class AfterRound(RunHook):
+class AfterRound(LoopHook):
     """AfterRound Hook 将会在任何一个 round 结束后运行"""
 
 
-class AfterLoop(RunHook):
+class AfterLoop(LoopHook):
     """AfterLoop Hook 将会在循环结束后运行"""
 
 
