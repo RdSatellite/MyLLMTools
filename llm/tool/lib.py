@@ -1,7 +1,7 @@
 # lib.py (llm.tool.lib) 包含有关工具调用的定义和能力契约
 
 from dataclasses import dataclass
-from typing import Any, ClassVar, Protocol, runtime_checkable
+from typing import Any, Protocol, runtime_checkable
 
 from ..base import BaseLLM, BaseReq
 
@@ -40,9 +40,15 @@ class ToolCallLLM[F: Function, C: ToolCall](BaseLLM, Protocol):
     # 具备 ToolCall 能力的 LLM Client，应当同时指出 Tool 的序列化方法与 ToolCall 解析方法
     # 其实现类应当继承 Function 与 ToolCall 并实现其签名中所要求的方法
 
-    tool_type: ClassVar[type[F]]    # 所处理的 Tool 类型
-    call_type: ClassVar[type[C]]    # 返回的 ToolCall 类型
+    @classmethod
+    def tool_type(cls) -> type[F]:
+        """所处理的 Tool 类型"""
+        ...
 
+    @classmethod
+    def call_type(cls) -> type[C]:
+        """返回的 ToolCall 类型"""
+        ...
 
     def decide_callings(
         self,
