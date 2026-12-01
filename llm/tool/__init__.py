@@ -3,8 +3,8 @@
 
 from .entity import Function, Tools, ToolCall
 from .error import ToolCallError, ToolParamError, UnknownToolError
-from .lib import ToolCallDecision, ToolCallLLM, ToolCallReq
-from .util import deserialize_params, tool_name_of, hashed_tool_name_of
+from .lib import ToolCallDecision, ToolCallLLM, ToolCallReq, deserialize_params
+from .util import tool_name_of, hashed_tool_name_of
 
 
 __all__ = [

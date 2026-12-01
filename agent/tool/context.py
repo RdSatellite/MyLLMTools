@@ -1,7 +1,7 @@
 # context.py (agent.tool.context) 定义工具调用的运行上下文
 
-from dataclasses import dataclass
-from typing import Self
+from dataclasses import dataclass, field
+from typing import Any, Self
 
 from message import BaseMessage
 
@@ -15,6 +15,7 @@ class ToolCallContext:
     """
 
     history: list[BaseMessage]
+    extra: dict[str, Any] = field(default_factory=dict)   # 其它属性
 
     @classmethod
     def default(cls) -> Self:

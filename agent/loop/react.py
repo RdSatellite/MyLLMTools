@@ -5,9 +5,7 @@ from typing import Dict
 from message import MessagesBuilder
 from ..tool import (
     Function,
-    Tools,
     ToolCallContext,
-    ToolCallDecision,
     UnknownToolError,
     decide_callings,
     execute,
@@ -42,7 +40,6 @@ def _trigger_hook(
 
 
 def react_loop(
-    tools: Tools,
     ctx: ReactContext,
     hook_manager: HookManager,
 ) -> ReactContext:
@@ -53,11 +50,10 @@ def react_loop(
     每轮 `_decide` -> `_exec` 则被描述为一个 Round；每个 Round 结束后，
     Round 中的上下文会被并入 `ctx.history`。
 
-    模型调用通过 `ctx.llm`（`ToolCallLLM`）发起。
+    模型调用通过 `ctx.llm`（`ToolCallLLM`）发起，可用工具由 `ctx.tools` 提供。
 
     Args:
-        tools: 本次 Loop 可用的工具。
-        ctx: Loop 上下文，携带 LLM 与 history，并被原地更新。
+        ctx: Loop 上下文，携带 LLM、工具与 history，并被原地更新。
         hook_manager: 管理各扩展点上 Hook 的调用。
 
     Returns:
@@ -67,8 +63,8 @@ def react_loop(
         RuntimeError: 模型在最大步数耗尽后仍然请求调用工具。
     """
 
-    # 验证 tools 参数合法性
-    by_name = index_tools(tools)
+    # 验证 ctx.tools 合法性
+    by_name = index_tools(ctx.tools)
 
     # --- Loop Start --- #
 
@@ -86,14 +82,14 @@ def react_loop(
                 round_ctx = ToolCallContext(history=list(ctx.history))
 
                 try:
-                    decision = _decide(ctx, tools, round_ctx, hook_manager)
+                    _decide(ctx, round_ctx, hook_manager)
 
                     # R2. 无工具调用，正常结束
-                    if not decision.calls:
-                        ctx.reply_text = decision.content
+                    if not round_ctx.extra["decision"].calls:
+                        ctx.reply_text = round_ctx.extra["decision"].content
                         return ctx
 
-                    _exec(ctx, by_name, round_ctx, decision, hook_manager)
+                    _exec(ctx, by_name, round_ctx, hook_manager)
 
                 finally:
                     # R3. 无论 Round 正常结束还是抛出异常，都把已经写入的 ctx 结果写回
@@ -117,27 +113,23 @@ def react_loop(
 
 def _decide(
     ctx: ReactContext,
-    tools: Tools,
     round_ctx: ToolCallContext,
     hook_manager: HookManager,
-) -> ToolCallDecision:
-    """询问模型本轮要调用什么。"""
+) -> None:
+    """询问模型本轮要调用什么，结果写入 round_ctx.extra。"""
 
     _trigger_hook(hook_manager, ctx, BeforeDecide, round_ctx)
 
     # decide_callings 会把本轮的 assistant 消息（ai_calls / ai）写入 round_ctx.history
-    decision = decide_callings(ctx.llm, tools, round_ctx)
+    round_ctx.extra["decision"] = decide_callings(ctx.llm, ctx.tools, round_ctx)
 
     _trigger_hook(hook_manager, ctx, AfterDecide, round_ctx)
-
-    return decision
 
 
 def _exec(
     ctx: ReactContext,
     by_name: Dict[str, Function],
     round_ctx: ToolCallContext,
-    decision: ToolCallDecision,
     hook_manager: HookManager,
 ) -> None:
     """执行本轮的所有调用，每个调用各写一条回执。"""
@@ -145,7 +137,7 @@ def _exec(
     _trigger_hook(hook_manager, ctx, BeforeExec, round_ctx)
 
     # 每个调用一条回执，顺序与模型请求的先后一致
-    for call in decision.calls:
+    for call in round_ctx.extra["decision"].calls:
         try:
             tool = resolve_tool(call, by_name)
         except UnknownToolError as exc:

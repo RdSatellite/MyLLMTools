@@ -5,7 +5,7 @@ from typing import Any
 from llm.tool.entity import Function, ToolCall
 from llm.tool.error import ToolCallError
 from llm.tool.lib import ToolCallDecision, ToolCallLLM, ToolCallReq
-from llm.tool.util import deserialize_params
+from llm.tool import deserialize_params
 from message import MessagesBuilder
 
 from .context import ToolCallContext

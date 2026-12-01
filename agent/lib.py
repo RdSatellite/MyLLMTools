@@ -1,5 +1,7 @@
 # lib.py 定义 Agent 契约。
 
+from copy import deepcopy
+
 from typing import List, Optional, Self
 
 from llm.tool import ToolCallLLM
@@ -7,7 +9,7 @@ from message import MessagesBuilder
 
 from .base import BaseAgent
 from .exts import (
-    Once, get_once_hooks
+    Once, get_limit_hooks, get_once_hooks
 )
 from .memory import AgentMemory
 from .memory_sync import MemorySync
@@ -33,11 +35,11 @@ def _build_hook_manager(
 
     # Inner Hooks
     manager.register(*MemorySync(agent.get_memory()).hooks())
-
-    # Cancel Hooks
     manager.register(*get_cancel_hooks())
-
+    
     # Ext Hooks
+    manager.register(*get_limit_hooks())
+
     if isinstance(agent, Once):
         manager.register(*get_once_hooks(agent))
 
@@ -80,11 +82,16 @@ class Agent(BaseAgent):
             MessagesBuilder.from_empty().user(prompt).build()
         )
 
-        ctx = ReactContext.default(self.llm)
+        ctx = ReactContext.default(
+            self.llm, 
+
+            # 考虑到部分 tools 可能带有在 loop 中被修改的临时变量（例如，调用次数限制）
+            # 使用 deepcopy 完全拷贝 tools，使得 Agent 的 tools 设置不会由于 ReactContext 直接改变
+            deepcopy(self.tools)    
+        )
         ctx.max_steps = self.max_steps
 
         react_loop(
-            self.tools,
             ctx,
             self.hook_manager,
         )

@@ -1,11 +1,15 @@
 # lib.py (llm.tool.lib) 包含有关工具调用的定义和能力契约
 
+import json
+
 from dataclasses import dataclass
 from typing import Any, Protocol, runtime_checkable
 
 from ..base import BaseLLM, BaseReq
 
 from .entity import Function, ToolCall
+from .error import ToolParamError
+from .util import json_type_matches
 
 
 # F 即工具类型 (Tool Type)，等价于目前仅支持的 Function 类型
@@ -66,3 +70,39 @@ class ToolCallLLM[F: Function, C: ToolCall](BaseLLM, Protocol):
             ToolCallDecision: 模型本轮的决定，包含文本内容、结束原因与拟调用的工具列表。
         """
         ...
+
+
+def deserialize_params(call: ToolCall, tool: Function) -> dict[str, Any]:
+    """将工具调用的原始 JSON 参数转换为经过校验的 Python 参数。"""
+
+    try:
+        raw = json.loads(call.arguments)    # 实际上这里已基本完成转换。
+    except json.JSONDecodeError as exc:
+        raise ToolParamError(call, f"arguments are not valid JSON: {exc}") from exc
+
+    # 防止返回 "[]" 形式的 JSON（正常应为 "{}"）。
+    if not isinstance(raw, dict):
+        raise ToolParamError(
+            call, f"arguments must be a JSON object, got {type(raw).__name__}"
+        )
+
+    schema = tool.parameters.properties
+
+    unknown = sorted(set(raw) - set(schema))
+    if unknown:
+        raise ToolParamError(call, f"unknown parameter(s) {unknown}")
+
+    missing = sorted(set(tool.parameters.required) - set(raw))
+    if missing:
+        raise ToolParamError(call, f"missing required parameter(s) {missing}")
+
+    for name, value in raw.items():
+        expected = schema[name].type
+        if not json_type_matches(expected, value):
+            raise ToolParamError(
+                call,
+                f"parameter {name!r} expects {expected}, "
+                f"got {type(value).__name__}: {value!r}",
+            )
+
+    return raw
