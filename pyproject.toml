@@ -1,0 +1,31 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "sgllm"
+version = "0.1.0"
+description = "Personal LLM tool library"
+requires-python = ">=3.12"
+dependencies = [
+    "requests",
+    "openai",
+    "pydantic",
+    "langchain-core",
+    "langchain-openai",
+    "pymilvus",
+    "milvus-lite",
+    "lancedb",
+    "pyarrow",
+    "tiktoken",
+]
+
+[project.optional-dependencies]
+dev = ["pytest"]
+
+[tool.setuptools.packages.find]
+include = ["sgllm*"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["."]
