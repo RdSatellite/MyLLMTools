@@ -50,8 +50,10 @@ class VectorStore(Protocol):
 
 
 def require_vector_data(data_cls: type) -> None:
-    """检查数据类是否实现了 VectorData"""
-    if not issubclass(data_cls, VectorData):
+    """检查数据类是否实现了 VectorData 的结构要求"""
+    required = ("serialize_payload", "deserialize_payload", "get_vector")
+
+    if not all(callable(getattr(data_cls, name, None)) for name in required):
         raise TypeError(
             f"data_cls must implement VectorData, got {data_cls.__name__}"
         )

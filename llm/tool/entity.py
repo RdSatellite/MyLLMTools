@@ -9,7 +9,7 @@ from .util import py_type_to_json_type, tool_name_of
 
 
 # 目前仅支持 Function 类型的工具调用
-type Tools = list["Function"]
+type Tools = list["Function[Any]"]
 
 
 @runtime_checkable
@@ -37,22 +37,32 @@ class Property(Serialize):
 
 
 @dataclass
-class Parameters(Serialize):
+class Parameters[P: Property](Serialize):
     """Parameters 表示 Function Tool 的所有参数"""
 
-    properties: dict[str, Property]
+    properties: dict[str, P]
     required: list[str]
+
+    @classmethod
+    def property_type(cls) -> type[P]:
+        """所绑定的 Property 类型"""
+        raise NotImplementedError
 
 
 @dataclass
-class Function(Serialize):
+class Function[P: Parameters](Serialize):
     """Function 表示可被 LLM 调用的工具函数（Function Tool）"""
 
     name: str
     description: str
-    parameters: Parameters
+    parameters: P
 
     fn: Callable
+
+    @classmethod
+    def parameters_type(cls) -> type[P]:
+        """所绑定的 Parameters 类型"""
+        raise NotImplementedError
 
 
     def __call__(self, args: dict[str, Any]) -> Any:
@@ -94,8 +104,11 @@ class Function(Serialize):
         sig = inspect.signature(fn)
         tool_name = tool_name or tool_name_of(fn)
 
-        properties: dict[str, Property] = {}
+        properties: dict[str, Any] = {}
         required: list[str] = []
+
+        param_cls = cls.parameters_type()
+        prop_cls = param_cls.property_type()
 
         for name, param in sig.parameters.items():
             if name not in param_descriptions:
@@ -110,12 +123,12 @@ class Function(Serialize):
             else:
                 json_type = py_type_to_json_type(annot)
 
-            properties[name] = Property(
+            properties[name] = prop_cls(
                 type=json_type,
                 description=param_descriptions[name]
             )
 
-        param_entity = Parameters(properties=properties, required=required)
+        param_entity = param_cls(properties=properties, required=required)
         return cls(
             name=tool_name,
             description=tool_description,

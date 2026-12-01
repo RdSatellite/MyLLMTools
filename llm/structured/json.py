@@ -3,20 +3,14 @@
 import re
 
 
-def extract_json(raw: str) -> str:
-    json_str: str = None
-    
+def extract_json(raw: str) -> str | None:
     # 1. 优先尝试从 markdown 代码块中提取
     json_str = _extract_markdown_json(raw)
-    if json_str:
+    if json_str is not None:
         return json_str
 
     # 2. 回退到裸 json 对象
-    json_str = _extract_json_object(raw)
-    if json_str:
-        return json_str
-
-    return None
+    return _extract_json_object(raw)
 
 
 JSON_BLOCK_PATTERN = re.compile(

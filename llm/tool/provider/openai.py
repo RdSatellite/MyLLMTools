@@ -1,7 +1,7 @@
 # openai.py (llm.tool.provider.openai) 提供 Tool 实体的 OpenAI 实现
 
 from dataclasses import dataclass
-from typing import Any, Callable, Self
+from typing import Any
 
 from ..entity import Function, Parameters, Property, ToolCall
 
@@ -18,14 +18,18 @@ class OpenAIProperty(Property):
 
 
 @dataclass
-class OpenAIParameters(Parameters):
+class OpenAIParameters(Parameters[OpenAIProperty]):
     """OpenAI 格式的 Parameters"""
+
+    @classmethod
+    def property_type(cls) -> type[OpenAIProperty]:
+        return OpenAIProperty
 
     def to_dict(self) -> dict[str, Any]:
         return {
             "type": "object",
             "properties": {
-                name: OpenAIProperty(prop.type, prop.description).to_dict()
+                name: prop.to_dict()
                 for name, prop in self.properties.items()
             },
             "required": list(self.required),
@@ -33,8 +37,12 @@ class OpenAIParameters(Parameters):
 
 
 @dataclass
-class OpenAIFunction(Function):
+class OpenAIFunction(Function[OpenAIParameters]):
     """OpenAI 格式的 Function Tool"""
+
+    @classmethod
+    def parameters_type(cls) -> type[OpenAIParameters]:
+        return OpenAIParameters
 
     def to_dict(self) -> dict[str, Any]:
         return {
@@ -42,29 +50,9 @@ class OpenAIFunction(Function):
             "function": {
                 "name": self.name,
                 "description": self.description,
-                "parameters": OpenAIParameters(
-                    properties=self.parameters.properties,
-                    required=self.parameters.required,
-                ).to_dict(),
+                "parameters": self.parameters.to_dict(),
             },
         }
-
-    @classmethod
-    def from_callable(
-        cls,
-        fn: Callable,
-        tool_description: str,
-        param_descriptions: dict[str, str],
-        tool_name: str | None = None
-    ) -> Self:
-        tool = super().from_callable(
-            fn, tool_description, param_descriptions, tool_name
-        )
-        tool.parameters = OpenAIParameters(
-            properties=tool.parameters.properties,
-            required=tool.parameters.required,
-        )
-        return tool
 
 
 @dataclass

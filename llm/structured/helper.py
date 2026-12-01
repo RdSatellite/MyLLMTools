@@ -1,6 +1,5 @@
 # helper.py 定义 package 暴露的 helper 类
 
-from typing import TypeVar
 from pydantic import BaseModel
 
 from langchain_core.output_parsers import PydanticOutputParser
@@ -8,7 +7,7 @@ from langchain_core.output_parsers import PydanticOutputParser
 from .json import extract_json
 
 
-class Helper[T]:
+class Helper[T: BaseModel]:
     """Helper[T] 确定需要处理的类型 T，并提供 JSON schema 的构造方法和解析方法入口"""
 
     @staticmethod
@@ -34,10 +33,11 @@ class Helper[T]:
         
         # 2. 尝试使用 RE 解析
         json_text = extract_json(raw)
-        try:
-            return schema.model_validate_json(json_text)
-        except Exception:
-            pass
+        if json_text is not None:
+            try:
+                return schema.model_validate_json(json_text)
+            except Exception:
+                pass
 
         raise ValueError(
             f"Failed to parse structured output:\n{raw}"

@@ -109,12 +109,14 @@ class LanceDBStore(KvStore, VectorStore, HybridStore):
         data_cls = type(items[0])
         has_text = _has_text(collection_name, table, items)
 
+        text_column: str | None = None
         if has_text:
+            assert issubclass(data_cls, HasText)
             text_column = data_cls.text_column()
 
         rows = []
         for id, d in zip(ids, items):
-            payload = d.get_payload()
+            payload = d.payload
             row = {
                 "id": id,
                 "payload": json.dumps(
@@ -123,7 +125,8 @@ class LanceDBStore(KvStore, VectorStore, HybridStore):
                 "vector": data_cls.get_vector(payload),
             }
 
-            if has_text:
+            if text_column is not None:
+                assert issubclass(data_cls, HasText)
                 row[text_column] = data_cls.get_text(payload)
             rows.append(row)
 
@@ -230,7 +233,9 @@ class LanceDBStore(KvStore, VectorStore, HybridStore):
         reranker = None,
     ) -> list[tuple[T, float]]:
         """获取同时按文本与向量召回、融合后最接近的 `limit` 行。"""
-        if not issubclass(data_cls, HybridData):
+        require_vector_data(data_cls)
+
+        if not issubclass(data_cls, HasText):
             raise TypeError(
                 f"data_cls must implement HybridData for a hybrid query, "
                 f"got {data_cls.__name__}"

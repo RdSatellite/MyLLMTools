@@ -10,13 +10,12 @@ from typing import Any, Protocol, runtime_checkable
 class BaseData[T](Protocol):
     """BaseData 即所要存储的数据"""
 
-    def get_payload(self) -> T:
-        """获取 payload"""
-        raise NotImplementedError
+    id: int | None  # id，未存储时，可为 None
+    payload: T  # 原始数据
 
-    def get_id(self) -> int | None:
-        """获取 id。数据尚未存储前为 `None`。"""
-        raise NotImplementedError
+    def __init__(self, id: int | None, payload: T) -> None:
+        """以 id 与 payload 构造数据；未存储前 id 为 None"""
+        ...
 
     @classmethod
     def serialize_payload(cls, payload: T) -> Any:

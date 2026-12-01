@@ -62,7 +62,7 @@ class MilvusLiteStore(KvStore, VectorStore):
 
         rows = []
         for d in items:
-            payload = d.get_payload()
+            payload = d.payload
             rows.append({
                 "vector": d.get_vector(payload),
                 "payload": d.serialize_payload(payload)
