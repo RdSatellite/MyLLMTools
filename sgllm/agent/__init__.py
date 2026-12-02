@@ -1,4 +1,4 @@
-# package agent 提供 ReAct Agent 实现。
+# package agent 提供 Agent 实现。
 
 from .base import BaseAgent
 from .lib import Agent
