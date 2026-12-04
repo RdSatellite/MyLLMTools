@@ -1,6 +1,6 @@
 # MyLLMTools
 
-个人 LLM 工具库，以本地 Python 包 `sgllm` 提供。
+个人 LLM 工具库，以 `sgllm` 作为本地库提供。
 
 ## 模块
 
@@ -14,7 +14,7 @@
 
 ## 本地安装
 
-要求 Python 3.12+。
+要求 Python 3.12+
 
 ```bash
 git clone <repo-url> MyLLMTools
