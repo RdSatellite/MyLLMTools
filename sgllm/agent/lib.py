@@ -9,7 +9,7 @@ from sgllm.message import MessagesBuilder
 
 from .base import BaseAgent
 from .exts import (
-    Once, get_limit_hooks, get_once_hooks
+    Once, get_invisible_hooks, get_limit_hooks, get_once_hooks
 )
 from .memory import AgentMemory
 from .memory_sync import MemorySync
@@ -39,6 +39,7 @@ def _build_hook_manager(
     
     # Ext Hooks
     manager.register(*get_limit_hooks())
+    manager.register(*get_invisible_hooks())
 
     if isinstance(agent, Once):
         manager.register(*get_once_hooks(agent))

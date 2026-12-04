@@ -70,6 +70,63 @@ hook_manager.register(*get_limit_hooks())
 - Hook 依赖 `ctx.tools` 与 `round_ctx.extra["decision"]`；
 - 示例中的 `YourFunction.to_dict()` 会把剩余次数追加到 `description`，便于模型感知；不需要时可移除该覆盖。
 
+## invisible (`sgllm.agent.exts.invisible`)
+
+标记工具对模型不可见。
+
+导入 package：
+
+```python
+from sgllm.agent.exts import Invisable, get_invisible_hooks
+```
+
+### 1. 为 Function 实现 Invisable
+
+`Invisable` 是 `Function` 的可选能力，通过继承 `(Function 实现类, Invisable)` 并实现两个方法：
+
+```python
+from dataclasses import dataclass
+
+from sgllm.llm.tool.provider.openai import OpenAIFunction
+
+from sgllm.agent.exts import Invisable
+
+
+@dataclass
+class YourFunction(OpenAIFunction, Invisable):
+    _visable: bool = True
+
+    # --- Impl Invisable --- #
+
+    def set_visable(self, visable: bool) -> None:
+        self._visable = visable
+
+    def get_visable(self) -> bool:
+        return self._visable
+```
+
+`visable` 是 `get_visable()` 的糖：`tool.visable` 等价于 `tool.get_visable()`。
+
+### 2. 隐藏工具
+
+```python
+tool.set_visable(False)
+```
+
+### 3. 注册 Hooks
+
+`Agent` 内部已默认注册 `get_invisible_hooks()`；直接使用 `react_loop` 时需要手动注册：
+
+```python
+hook_manager.register(*get_invisible_hooks())
+```
+
+### 说明
+
+- `BeforeDecide` 把不可见工具从本轮交给模型的工具列表中移除，`AfterDecide` 恢复完整工具集；
+- 不可见的工具仍然可以按名调用（例如由其它 Hook 注入调用）；
+- 隐藏只影响模型本轮看到的工具列表，不会修改 `Agent.tools` 中的工具本身。
+
 ## once (`sgllm.agent.exts.once`)
 
 标记 Agent 只能被运行一次。

@@ -82,7 +82,7 @@ def test_hook_manager_registration_counts():
     manager = _build_hook_manager(agent, [BeforeLoop(lambda ctx: None)])
 
     assert len(manager._hooks[BeforeRound]) == 2   # MemorySync.init_ctx + cancel
-    assert len(manager._hooks[BeforeDecide]) == 2  # reset_cursor + cancel
+    assert len(manager._hooks[BeforeDecide]) == 3  # reset_cursor + cancel + invisible
     assert len(manager._hooks[BeforeExec]) == 3    # reset_cursor + limit + cancel
     assert len(manager._hooks[AfterExec]) == 2     # sync + limit
     assert len(manager._hooks[BeforeLoop]) == 1    # user hook
