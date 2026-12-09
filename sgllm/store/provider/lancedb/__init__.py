@@ -192,7 +192,8 @@ class LanceDBStore(KvStore, VectorStore, HybridStore):
         collection_name: str,
         query_vector: Vector,
         data_cls: type[T],
-        limit: int = 10
+        limit: int = 10,
+        **kwargs: Any,
     ) -> list[tuple[T, float]]:
         """获取与 `query_vector` 最相似的 `limit` 条记录。
 
@@ -230,7 +231,8 @@ class LanceDBStore(KvStore, VectorStore, HybridStore):
         query_vector: Vector,
         data_cls: type[T],
         limit: int = 10,
-        reranker = None,
+        reranker: Any = None,
+        **kwargs: Any,
     ) -> list[tuple[T, float]]:
         """获取同时按文本与向量召回、融合后最接近的 `limit` 行。"""
         require_vector_data(data_cls)

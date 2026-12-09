@@ -30,14 +30,23 @@ class HybridStore(Protocol):
         data_cls: type[T],
         limit: int = 10,
         reranker: Any = None,
+        **kwargs: Any
     ) -> list[tuple[T, float]]:
         """
         获取同时按文本与向量召回、融合后最接近的 `limit` 行。
 
         结果按分数降序排列，索引 0 最接近。
 
-        `data_cls` 必须实现 `HybridData`，且 collection 必须已包含
-        `data_cls.text_column()` 指定的列。`reranker` 由后端决定；
-        传 None 时由后端选用默认实现。
+        Args:
+            collection_name: 集合名
+            query_text: 查询文本
+            query_vector: 查询向量
+            data_cls: 数据类，必须实现 HybridData
+            limit: 召回数量
+            reranker: 重排处理器，根据具体实现决定
+            **kwargs: 额外参数，如 where, order_by 等，根据具体实现决定
+
+        Returns:
+            [(指定类型的数据, 相似分数)]
         """
         ...

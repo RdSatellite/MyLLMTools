@@ -1,7 +1,7 @@
 # milvus/__init__.py (store.provider.milvus) 基于 Milvus 提供 Store 实现
 
 from dataclasses import dataclass
-from typing import Self
+from typing import Any, Self
 from pathlib import Path
 
 from pymilvus import MilvusClient
@@ -133,7 +133,8 @@ class MilvusLiteStore(KvStore, VectorStore):
         collection_name: str,
         query_vector: Vector,
         data_cls: type[T],
-        limit: int = 10
+        limit: int = 10,
+        **kwargs: Any,
     ) -> list[tuple[T, float]]:
         """
         获取与 `query_vector` 最相似的 `limit` 条记录。

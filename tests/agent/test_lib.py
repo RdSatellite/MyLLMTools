@@ -83,6 +83,6 @@ def test_hook_manager_registration_counts():
 
     assert len(manager._hooks[BeforeRound]) == 2   # MemorySync.init_ctx + cancel
     assert len(manager._hooks[BeforeDecide]) == 3  # reset_cursor + cancel + invisible
-    assert len(manager._hooks[BeforeExec]) == 3    # reset_cursor + limit + cancel
+    assert len(manager._hooks[BeforeExec]) == 4    # reset_cursor + ctx_args + limit + cancel
     assert len(manager._hooks[AfterExec]) == 2     # sync + limit
-    assert len(manager._hooks[BeforeLoop]) == 1    # user hook
+    assert len(manager._hooks[BeforeLoop]) == 2    # ctx_args + user hook

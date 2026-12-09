@@ -39,12 +39,23 @@ class VectorStore(Protocol):
         collection_name: str,
         query_vector: Vector,
         data_cls: type[T],
-        limit: int = 10
+        limit: int = 10,
+        **kwargs: Any,
     ) -> list[tuple[T, float]]:
         """
         获取与 `query_vector` 最相似的 `limit` 条记录。
 
         返回 `(数据, 相似度)` 列表，应认为分数越高越相似。
+
+        Args:
+            collection_name: 集合名
+            query_vector: 查询向量
+            data_cls: 数据类，应为实现了 VectorData 的类
+            limit: 召回数量
+            **kwargs: 额外参数，如 where, order_by, 应由具体实现决定
+        
+        Returns:
+            [(指定类型的数据，相似度分数)]
         """
         ...
 

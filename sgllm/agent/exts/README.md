@@ -127,6 +127,62 @@ hook_manager.register(*get_invisible_hooks())
 - 不可见的工具仍然可以按名调用（例如由其它 Hook 注入调用）；
 - 隐藏只影响模型本轮看到的工具列表，不会修改 `Agent.tools` 中的工具本身。
 
+## ctx_args (`sgllm.agent.exts.ctx_args`)
+
+让 Function Tool 从 Loop / Round 上下文中读取运行参数。
+
+导入 package：
+
+```python
+from sgllm.agent.exts import ContextArgs, get_ctx_args_hooks
+```
+
+### 1. 为 Function 实现 ContextArgs
+
+`ContextArgs` 是 `Function` 的可选能力，通过继承 `(Function 实现类, ContextArgs)` 并实现两个方法：
+
+```python
+from dataclasses import dataclass
+
+from sgllm.agent.exts import ContextArgs
+from sgllm.agent.loop import ReactContext
+from sgllm.agent.tool import ToolCallContext
+from sgllm.llm.tool.provider.openai import OpenAIFunction
+
+
+@dataclass
+class YourFunction(OpenAIFunction, ContextArgs):
+    note: str = ""
+
+    # --- Impl ContextArgs --- #
+
+    def read_loop_ctx(self, ctx: ReactContext) -> None:
+        """每次 invoke 执行一次"""
+        self.note = str(ctx.extra.get("note", ""))
+
+    def read_round_ctx(self, ctx: ToolCallContext) -> None:
+        """每轮工具执行之前执行一次"""
+        self.note = str(ctx.extra.get("note", ""))
+```
+
+`ContextArgs` 已为两个方法提供空实现，因此只需重写需要的方法；不继承、仅实现两个同名方法时同样可被识别。
+
+### 2. 注册 Hooks
+
+`Agent` 内部已默认注册 `get_ctx_args_hooks()`；直接使用 `react_loop` 时需要手动注册：
+
+```python
+hook_manager.register(*get_ctx_args_hooks())
+```
+
+### 说明
+
+- `BeforeLoop` 对每个实现 `ContextArgs` 的工具调用 `read_loop_ctx`，每次 invoke 执行一次；
+- `BeforeExec` 对每个实现 `ContextArgs` 的工具调用 `read_round_ctx`，每轮工具执行之前执行一次（与该轮调用次数无关）；
+- `ctx_args` 在 Ext Hooks 中最先注册，同一优先级下先于 `limit` 的 `BeforeExec` 检查执行，因此 `read_round_ctx` 写入的 Round 级参数（例如剩余次数）能被 `limit` 感知；
+- 与 `limit` 相同，`Agent.invoke` 使用工具副本运行，写入只作用于本次运行，不改变 `Agent.tools` 中的原件；
+- `invisible` 隐藏工具只影响模型本轮看到的工具列表，不会阻止 ctx args 读取（`BeforeExec` 时完整工具集已恢复）。
+
 ## once (`sgllm.agent.exts.once`)
 
 标记 Agent 只能被运行一次。
