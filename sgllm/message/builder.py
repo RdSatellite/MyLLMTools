@@ -6,8 +6,8 @@ from .base import AssistantMessage, BaseMessage, SystemMessage, UserMessage
 from .tool import ToolCallMessage, ToolMessage
 
 
-# MessagesBuilder 即 Message 的 builder 构造器
 class MessagesBuilder:
+    """MessageBuilder 即 Messages 的 builder 构造器"""
 
     def __init__(self, msgs: list[BaseMessage]):
         """以已有消息作为初始内容，后续方法追加的消息会在 build() 时接在其后"""
