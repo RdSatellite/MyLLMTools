@@ -49,7 +49,7 @@ def test_forget_all_clears_work_memory():
 def test_invoke_simple_answer():
     agent = Agent.default(ScriptedLLM([prose("hello")]))
 
-    assert agent.invoke("hi") == "hello"
+    assert agent.invoke(UserMessage("hi")) == "hello"
 
     rendered = agent.get_memory().render()
     assert [m.role for m in rendered] == ["system", "user", "assistant"]
@@ -69,7 +69,7 @@ def test_invoke_uses_tool_copy():
     from sgllm.agent.loop.hooks import BeforeLoop
 
     agent.hook_manager.register(BeforeLoop(capture))
-    agent.invoke("hi")
+    agent.invoke(UserMessage("hi"))
 
     assert seen["ctx_tools"] is not agent.tools
     assert seen["ctx_tools"][0] is not agent.tools[0]

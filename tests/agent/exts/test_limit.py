@@ -5,7 +5,7 @@ from sgllm.agent.exts import Limit, get_limit_hooks
 from sgllm.agent.loop.hooks import AfterExec, BeforeExec
 from sgllm.agent.memory import AgentMemory
 from sgllm.llm.tool.provider.openai import OpenAIFunction
-from sgllm.message import ToolMessage
+from sgllm.message import ToolMessage, UserMessage
 from tests.agent.helpers import ScriptedLLM, add, prose, tool_calls
 
 
@@ -60,7 +60,7 @@ def test_limit_end_to_end():
     agent = Agent(AgentMemory.default("system"), llm)
     agent.set_tools([tool])
 
-    assert agent.invoke("go") == "done"
+    assert agent.invoke(UserMessage("go")) == "done"
 
     rendered = agent.get_memory().render()
     receipts = [m for m in rendered if isinstance(m, ToolMessage)]

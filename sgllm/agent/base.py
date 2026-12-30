@@ -3,6 +3,7 @@
 from typing import Protocol, runtime_checkable
 
 from sgllm.llm.tool import ToolCallLLM
+from sgllm.message import BaseMessage
 
 from .memory import AgentMemory
 from .tool import Tools
@@ -16,8 +17,8 @@ class BaseAgent(Protocol):
     tools: Tools
     max_steps: int
 
-    def invoke(self, prompt: str) -> str:
-        """回答 `prompt`，持续执行工具 Round，直到模型不再请求调用工具"""
+    def invoke(self, msg: BaseMessage) -> str:
+        """处理 `msg`，持续执行工具 Round，直到模型不再请求调用工具"""
         ...
 
     def set_tools(self, tools: Tools) -> None:

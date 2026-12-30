@@ -10,7 +10,7 @@ from sgllm.agent.exts import (
 from sgllm.agent.loop.hooks import AfterExec, BeforeExec, BeforeLoop
 from sgllm.agent.memory import AgentMemory
 from sgllm.llm.tool.provider.openai import OpenAIFunction
-from sgllm.message import ToolMessage
+from sgllm.message import ToolMessage, UserMessage
 from tests.agent.helpers import ScriptedLLM, add, prose, tool_calls
 
 
@@ -93,7 +93,7 @@ def test_hooks_are_registered_by_default():
     agent = Agent(AgentMemory.default("system"), llm)
     agent.set_tools([make_tool(CtxTool)])
 
-    agent.invoke("go")
+    agent.invoke(UserMessage("go"))
 
     # 无工具调用的 Loop 也会触发 BeforeLoop，但不会触发 BeforeExec
     assert RECORDS == ["loop"]
@@ -111,7 +111,7 @@ def test_read_loop_once_per_invoke_and_read_round_once_per_round():
     agent = Agent(AgentMemory.default("system"), llm)
     agent.set_tools([make_tool(CtxTool)])
 
-    agent.invoke("go")
+    agent.invoke(UserMessage("go"))
 
     assert RECORDS == ["loop", "round", "round"]
 
@@ -131,7 +131,7 @@ def test_read_round_runs_before_limit_refusal():
     agent = Agent(AgentMemory.default("system"), llm)
     agent.set_tools([tool])
 
-    agent.invoke("go")
+    agent.invoke(UserMessage("go"))
 
     # read_round_ctx 每轮把剩余次数重置为 1，因此本轮只拒绝一次调用；
     # 拒绝回执先于实际执行写入 history，故两者的先后不作为断言条件
@@ -156,7 +156,7 @@ def test_invisible_tool_still_reads_ctx_args():
     agent = Agent(AgentMemory.default("system"), llm)
     agent.set_tools([make_tool(HiddenCtxTool, "hidden")])
 
-    agent.invoke("go")
+    agent.invoke(UserMessage("go"))
 
     # 工具对模型不可见，但 Loop / Round 级参数仍然写入
     assert RECORDS == ["loop", "round"]

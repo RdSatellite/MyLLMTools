@@ -5,6 +5,7 @@ from sgllm.agent.exts import Once, get_once_hooks
 from sgllm.agent.loop.hooks import AfterLoop, BeforeLoop
 from sgllm.agent.memory import AgentMemory
 from tests.agent.helpers import ScriptedLLM, prose
+from sgllm.message import UserMessage
 
 
 class MyOnceAgent(Agent, Once):
@@ -48,11 +49,11 @@ def test_once_rejects_second_run_and_writes_receipt():
         ScriptedLLM([prose("first"), prose("second")])
     )
 
-    assert agent.invoke("a") == "first"
+    assert agent.invoke(UserMessage("a")) == "first"
     assert agent.done is True
 
     with pytest.raises(RuntimeError):
-        agent.invoke("b")
+        agent.invoke(UserMessage("b"))
 
     rendered = agent.get_memory().render()
     assert [m.role for m in rendered] == [

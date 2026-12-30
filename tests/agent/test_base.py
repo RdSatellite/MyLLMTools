@@ -1,4 +1,5 @@
 from sgllm.agent import Agent, BaseAgent
+from sgllm.message import BaseMessage
 from tests.agent.helpers import ScriptedLLM, prose
 
 
@@ -8,8 +9,8 @@ class FakeAgent:
         self.tools = []
         self.max_steps = 8
 
-    def invoke(self, prompt: str) -> str:
-        return prompt
+    def invoke(self, msg: BaseMessage) -> str:
+        return str(msg)
 
     def set_tools(self, tools) -> None:
         self.tools = tools

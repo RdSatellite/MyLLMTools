@@ -5,7 +5,7 @@ from copy import deepcopy
 from typing import List, Optional, Self
 
 from sgllm.llm.tool import ToolCallLLM
-from sgllm.message import MessagesBuilder
+from sgllm.message import BaseMessage
 
 from .base import BaseAgent
 from .exts import (
@@ -82,17 +82,17 @@ class Agent(BaseAgent):
         self.max_steps = max_steps
         self.hook_manager = _build_hook_manager(self, hooks)
 
-    def invoke(self, prompt: str) -> str:
-        """回答 `prompt`，持续执行工具 Round，直到模型不再请求调用工具。"""
-        self.memory.append(
-            MessagesBuilder.from_empty().user(prompt).build()
-        )
+    def invoke(self, msg: BaseMessage) -> str:
+        """处理 `msg`，持续执行工具 Round，直到模型不再请求调用工具。"""
+        self.memory.append([msg])
 
         ctx = ReactContext.default(
             self.llm, 
 
             # 考虑到部分 tools 可能带有在 loop 中被修改的临时变量（例如，调用次数限制）
             # 使用 deepcopy 完全拷贝 tools，使得 Agent 的 tools 设置不会由于 ReactContext 直接改变
+            # NOTE: 需要特别确认 tools 可以被 deepcopy；
+            # NOTE: 即不可含有锁等无法 deepcopy 的成员，或者重写 __deepcopy__ 方法
             deepcopy(self.tools)    
         )
         ctx.max_steps = self.max_steps

@@ -5,7 +5,7 @@ from sgllm.agent.exts import Invisable, get_invisible_hooks
 from sgllm.agent.loop.hooks import AfterDecide, BeforeDecide
 from sgllm.agent.memory import AgentMemory
 from sgllm.llm.tool.provider.openai import OpenAIFunction
-from sgllm.message import ToolMessage
+from sgllm.message import ToolMessage, UserMessage
 from tests.agent.helpers import ScriptedLLM, add, prose, tool_calls
 
 
@@ -71,7 +71,7 @@ def test_invisible_tool_is_hidden_from_model_but_still_callable():
     agent = Agent(AgentMemory.default("system"), llm)
     agent.set_tools([shown, hidden])
 
-    assert agent.invoke("go") == "done"
+    assert agent.invoke(UserMessage("go")) == "done"
 
     # 模型本轮只看到可见的工具
     assert [tool.name for tool in llm.requests[0]["tools"]] == ["shown"]
