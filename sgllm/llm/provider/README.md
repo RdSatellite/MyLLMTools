@@ -4,6 +4,8 @@
 
 ## deepseek (`sgllm.llm.provider.deepseek`)
 
+使用 Deepseek 官方渠道提供支持，请前往 `https://platform.deepseek.com/` 获取 API Key。
+
 导入 package：
 
 ```python
@@ -53,4 +55,8 @@ reply = llm.chat(
 | `reasoning_effort` | `ReasoningEffort` | `ReasoningEffort.LOW` | `LOW` / `HIGH` / `MAX` |
 | `thinking_type` | `ThinkingType` | `ThinkingType.DISABLED` | `DISABLED` / `ENABLED`，自动映射为 `extra_body["thinking"]["type"]` |
 
-其余 `kwargs`（如 `temperature`）会透传给 OpenAI 客户端；`messages` 由 `prompt` 自动生成，不接受覆盖。传入 `extra_body` 时按字典合并，其中 `thinking.type` 始终以 `thinking_type` 为准。
+其余 `kwargs`（如 `temperature`）会透传给 OpenAI 客户端。传入 `extra_body` 时按字典合并，其中 `thinking.type` 始终以 `thinking_type` 为准。
+
+## codex (`sgllm.llm.provider.codex`)
+
+使用 Codex 官方 Python SDK `openai-codex` 提供支持。您应该已经在机器上正确配置了 Codex。

@@ -3,6 +3,10 @@ requests
 
 # LLM
 openai
+openai-codex
+
+# MCP
+mcp
 
 # Structured output
 pydantic

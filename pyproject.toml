@@ -4,12 +4,14 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "sgllm"
-version = "0.1.2"
+version = "0.2.0"
 description = "Personal LLM tool library"
 requires-python = ">=3.12"
 dependencies = [
     "requests",
     "openai",
+    "openai-codex",
+    "mcp",
     "pydantic",
     "langchain-core",
     "langchain-openai",
